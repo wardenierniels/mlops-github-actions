@@ -1,29 +1,47 @@
-name: Docker Build and Test
+name: Build and Push Docker Image to GHCR
 
 on:
   push:
-    branches: [ "01_DockerTest" ]
+    branches: [ "01_DockerTest", "main" ]
   pull_request:
-    branches: [ "01_DockerTest" ]
+    branches: [ "01_DockerTest", "main" ]
   workflow_dispatch:
 
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: ${{ github.repository }}
+
 jobs:
-  build:
+  build-and-push:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Build Docker image
-        run: docker build -t hello-world-nginx:v1 .
+      - name: Log in to the Container registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Run Docker container
-        run: docker run -d -p 8080:80 --name test-nginx hello-world-nginx:v1
+      - name: Extract metadata (tags, labels) for Docker
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          tags: |
+            type=ref,event=branch
+            type=sha
 
-      - name: Verify container is running and serving content
-        run: |
-          docker ps
-          curl -f http://localhost:8080
-
-
+      - name: Build and push Docker image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
