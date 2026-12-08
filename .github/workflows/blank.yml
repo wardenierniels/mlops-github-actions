@@ -1,0 +1,29 @@
+name: Docker Build and Test
+
+on:
+  push:
+    branches: [ "01_DockerTest" ]
+  pull_request:
+    branches: [ "01_DockerTest" ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build Docker image
+        run: docker build -t hello-world-nginx:v1 .
+
+      - name: Run Docker container
+        run: docker run -d -p 8080:80 --name test-nginx hello-world-nginx:v1
+
+      - name: Verify container is running and serving content
+        run: |
+          docker ps
+          curl -f http://localhost:8080
+
+
